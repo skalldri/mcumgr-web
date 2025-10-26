@@ -32,6 +32,7 @@ const IMG_MGMT_ID_FILE = 2;
 const IMG_MGMT_ID_CORELIST = 3;
 const IMG_MGMT_ID_CORELOAD = 4;
 const IMG_MGMT_ID_ERASE = 5;
+const IMG_MGMT_ID_SLOT_INFO = 6;
 
 class MCUManager {
     constructor(di = {}) {
@@ -267,6 +268,9 @@ class MCUManager {
     cmdImageConfirm(hash) {
         return this._sendMessage(MGMT_OP_WRITE, MGMT_GROUP_ID_IMAGE, IMG_MGMT_ID_STATE, { hash, confirm: true });
     }
+    cmdImageSlotInfo(hash) {
+        return this._sendMessage(MGMT_OP_READ, MGMT_GROUP_ID_IMAGE, IMG_MGMT_ID_SLOT_INFO, {});
+    }
     _hash(image) {
         return crypto.subtle.digest('SHA-256', image);
     }
@@ -442,7 +446,7 @@ class MCUManager {
         if (protected_tlv_length > 0) {
             // Verify the protected TLV magic bytes are valid.
             if (view.getUint16(offset, true) !== 0x6908) {
-                throw new Error( `Expected protected TLV magic number. (0x${offset.toString(16)}: 0x${view.getUint16(offset, true).toString(16)})`);
+                throw new Error(`Expected protected TLV magic number. (0x${offset.toString(16)}: 0x${view.getUint16(offset, true).toString(16)})`);
             }
 
             // Find the end of the protected TLV region

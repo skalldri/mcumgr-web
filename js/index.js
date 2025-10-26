@@ -30,6 +30,8 @@ const uploadDropZone = document.getElementById('upload-drop-zone');
 const uploadIcon = document.getElementById('upload-icon');
 const uploadDropTitle = document.getElementById('upload-drop-title');
 const uploadDropSubtitle = document.getElementById('upload-drop-subtitle');
+const slotsStateButton = document.getElementById('button-slots-state');
+const slotsList = document.getElementById('slots-list');
 
 if (navigator && navigator.bluetooth && navigator.bluetooth.getAvailability()) {
     bluetoothIsAvailableMessage.innerText = 'Bluetooth is available in your browser.';
@@ -69,6 +71,7 @@ mcumgr.onConnect(() => {
     screens.initial.style.display = 'none';
     screens.connected.style.display = 'block';
     imageList.innerHTML = '';
+    slotsList.innerHTML = '';
 
     // Reset upload form state (device may have been reset/updated)
     uploadIcon.style.display = '';
@@ -115,6 +118,9 @@ mcumgr.onMessage(({ op, group, id, data, length }) => {
         case MGMT_GROUP_ID_IMAGE:
             switch (id) {
                 case IMG_MGMT_ID_STATE:
+                    // Get the slot states
+                    mcumgr.cmdImageSlotInfo();
+
                     console.log('[DEBUG] Image state response:', { op, group, id, data, length });
 
                     if (!data) {
@@ -213,6 +219,66 @@ mcumgr.onMessage(({ op, group, id, data, length }) => {
                     testButton.disabled = !(data.images && data.images.length > 1 && data.images[1] && data.images[1].pending === false);
                     confirmButton.disabled = !(data.images && data.images.length > 0 && data.images[0] && data.images[0].confirmed === false);
                     console.log('[DEBUG] Button states set - test:', testButton.disabled, 'confirm:', confirmButton.disabled);
+                    break;
+
+                case IMG_MGMT_ID_SLOT_INFO:
+                    console.log('[DEBUG] Slots state response:', { op, group, id, data, length });
+
+                    if (!data) {
+                        console.error('[ERROR] No data received in slot info response');
+                        return;
+                    }
+
+                    if (!data.images) {
+                        console.error('[ERROR] No images array in response data:', data);
+                        return;
+                    }
+
+                    console.log('[DEBUG] Images array:', data.images);
+                    images = data.images;
+                    let slotsHTML = '';
+
+                    images?.forEach((image, imageIndex) => {
+
+                        slotsHTML += `<div class="image-slot">`;
+                        slotsHTML += `<div class="image-slot-header">`;
+                        slotsHTML += `<h3>Image #${imageIndex}</h3>`;
+                        slotsHTML += `</div>`;
+
+
+                        slots = image.slots;
+                        slots?.forEach((slot, slotIndex) => {
+                            console.log(`[DEBUG] Processing image ${imageIndex}, slot ${slotIndex}`, slot);
+
+                            slotsHTML += `<div class="image-slot-details">`;
+
+                            slotsHTML += `<div class="detail-row">`;
+                            slotsHTML += `<span class="detail-label">Slot</span>`;
+                            slotsHTML += `<span class="detail-value">${slot.slot}</span>`;
+                            slotsHTML += `</div>`;
+
+                            canUpload = slot.hasOwnProperty('upload_image_id');
+
+                            slotsHTML += `<div class="detail-row">`;
+                            slotsHTML += `<span class="detail-label">Can Upload?</span>`;
+                            slotsHTML += `<span class="detail-value">${canUpload ? "Yes" : "No"}</span>`;
+                            slotsHTML += `</div>`;
+
+                            if (canUpload) {
+                                slotsHTML += `<div class="detail-row">`;
+                                slotsHTML += `<span class="detail-label">Upload Image ID</span>`;
+                                slotsHTML += `<span class="detail-value">${slot.upload_image_id}</span>`;
+                                slotsHTML += `</div>`;
+                            }
+
+                            slotsHTML += `</div>`;
+                        });
+
+
+                        slotsHTML += `</div>`;
+                    });
+
+                    slotsList.innerHTML = slotsHTML;
                     break;
             }
             break;
@@ -374,7 +440,7 @@ fileImage.addEventListener('change', () => {
             fileInfo.innerHTML = infoHTML;
 
             // Add click handler for upload hash copy icon
-            document.querySelector('.upload-hash-copy-icon')?.addEventListener('click', async function() {
+            document.querySelector('.upload-hash-copy-icon')?.addEventListener('click', async function () {
                 const hash = this.getAttribute('data-hash');
                 try {
                     await navigator.clipboard.writeText(hash);
