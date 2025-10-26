@@ -334,13 +334,14 @@ Erases the secondary image slot. This frees up flash memory.
 await mcumgr.cmdImageErase();
 ```
 
-#### `cmdUpload(image, slot = 0)`
+#### `cmdUpload(imageFile, slot = 0, imageId = 0)`
 
 Uploads a firmware image to the device. The upload is chunked automatically based on MTU size.
 
 **Parameters:**
-- `image` (ArrayBuffer): Firmware image binary data
+- `imageFile` (ArrayBuffer): Firmware image binary data
 - `slot` (Number, optional): Target slot number (default: 0)
+- `imageId` (Number, optional): Target upload image ID (default: 0)
 
 **Returns:** `Promise<void>`
 

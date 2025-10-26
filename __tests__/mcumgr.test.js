@@ -430,12 +430,13 @@ describe('MCUManager', () => {
       const image = new Uint8Array(100).buffer;
       manager._uploadNext = jest.fn();
 
-      await manager.cmdUpload(image, 0);
+      await manager.cmdUpload(image, 0, 0);
 
       expect(manager._uploadIsInProgress).toBe(true);
       expect(manager._uploadOffset).toBe(0);
       expect(manager._uploadImage).toBe(image);
       expect(manager._uploadSlot).toBe(0);
+      expect(manager._uploadImageId).toBe(0);
       expect(manager._uploadNext).toHaveBeenCalled();
     });
 

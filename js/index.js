@@ -20,6 +20,7 @@ const fileStatus = document.getElementById('file-status');
 const fileImage = document.getElementById('file-image');
 const fileUpload = document.getElementById('file-upload');
 const fileCancel = document.getElementById('file-cancel');
+const fileUploadImageId = document.getElementById('file-upload-image-id');
 const bluetoothIsAvailable = document.getElementById('bluetooth-is-available');
 const bluetoothIsAvailableMessage = document.getElementById('bluetooth-is-available-message');
 const connectBlock = document.getElementById('connect-block');
@@ -84,6 +85,9 @@ mcumgr.onConnect(() => {
     fileData = null;
     fileUpload.disabled = true;
     fileCancel.style.display = 'none';
+    fileUploadImageId.style.display = 'none';
+    fileUploadImageId.innerHTML = '';
+    fileUploadImageId.disabled = true;
 
     mcumgr.cmdImageState();
 });
@@ -234,6 +238,9 @@ mcumgr.onMessage(({ op, group, id, data, length }) => {
                         return;
                     }
 
+                    // Clear existing options for upload image IDs, since we are about to re-populate them
+                    fileUploadImageId.innerHTML = '';
+
                     console.log('[DEBUG] Images array:', data.images);
                     images = data.images;
                     let slotsHTML = '';
@@ -242,20 +249,19 @@ mcumgr.onMessage(({ op, group, id, data, length }) => {
 
                         slotsHTML += `<div class="image-slot">`;
                         slotsHTML += `<div class="image-slot-header">`;
-                        slotsHTML += `<h3>Image #${imageIndex}</h3>`;
+                        slotsHTML += `<h3>Image #${image.image}</h3>`;
                         slotsHTML += `</div>`;
-
 
                         slots = image.slots;
                         slots?.forEach((slot, slotIndex) => {
                             console.log(`[DEBUG] Processing image ${imageIndex}, slot ${slotIndex}`, slot);
 
-                            slotsHTML += `<div class="image-slot-details">`;
+                            slotsHTML += `<div class="image-slot">`;
+                            slotsHTML += `<div class="image-slot-header">`;
+                            slotsHTML += `<h3>Slot #${slot.slot}</h3>`;
+                            slotsHTML += `</div>`; // image-slot-header
 
-                            slotsHTML += `<div class="detail-row">`;
-                            slotsHTML += `<span class="detail-label">Slot</span>`;
-                            slotsHTML += `<span class="detail-value">${slot.slot}</span>`;
-                            slotsHTML += `</div>`;
+                            slotsHTML += `<div class="image-slot-details">`;
 
                             canUpload = slot.hasOwnProperty('upload_image_id');
 
@@ -269,16 +275,27 @@ mcumgr.onMessage(({ op, group, id, data, length }) => {
                                 slotsHTML += `<span class="detail-label">Upload Image ID</span>`;
                                 slotsHTML += `<span class="detail-value">${slot.upload_image_id}</span>`;
                                 slotsHTML += `</div>`;
+
+                                const option = document.createElement('option');
+                                option.value = slot.upload_image_id;
+                                option.textContent = `Image ${image.image}, Slot ${slot.slot} (ID: ${slot.upload_image_id})`;
+                                fileUploadImageId.appendChild(option);
                             }
 
-                            slotsHTML += `</div>`;
+                            slotsHTML += `</div>`; // image-slot-details
+                            slotsHTML += `</div>`; // image-slot
                         });
 
-
-                        slotsHTML += `</div>`;
+                        slotsHTML += `</div>`; // image-slot
                     });
 
                     slotsList.innerHTML = slotsHTML;
+
+                    // Set the enabled state to match the upload button
+                    fileUploadImageId.disabled = fileUpload.disabled;
+
+                    // Show the picker now that it has been populated
+                    fileUploadImageId.style.display = '';
                     break;
             }
             break;
@@ -334,6 +351,7 @@ mcumgr.onImageUploadFinished(() => {
     file = null;
     fileData = null;
     fileUpload.disabled = true;
+    fileUploadImageId.disabled = true;
     fileCancel.style.display = 'none';
     setTimeout(() => {
         fileInfo.innerHTML = '';
@@ -386,6 +404,7 @@ mcumgr.onImageUploadError(({ error, errorCode, consecutiveTimeouts, totalTimeout
         ${tips}
     </div>`;
     fileUpload.disabled = false;
+    fileUploadImageId.disabled = false;
 });
 
 fileImage.addEventListener('change', () => {
@@ -456,19 +475,29 @@ fileImage.addEventListener('change', () => {
             });
 
             fileUpload.disabled = false;
+            fileUploadImageId.disabled = false;
         } catch (e) {
             fileStatus.innerHTML = `<div class="file-error-status"><i class="bi-x-circle-fill me-2"></i>${file.name} - Invalid file</div>`;
             fileInfo.innerHTML = `<span class="text-danger">ERROR: ${e.message}</span>`;
             fileUpload.disabled = true;
+            fileUploadImageId.disabled = true;
         }
     };
     reader.readAsArrayBuffer(file);
 });
 fileUpload.addEventListener('click', event => {
     fileUpload.disabled = true;
+    fileUploadImageId.disabled = true;
     event.stopPropagation();
     if (file && fileData) {
-        mcumgr.cmdUpload(fileData);
+        imageId = 0;
+        // If we have an image ID selector, get the selected value
+        if (fileUploadImageId.style.display !== 'none' && fileUploadImageId.value) {
+            console.log(`[DEBUG] Uploading to image ID: `, fileUploadImageId.value);
+            imageId = fileUploadImageId.value;
+        }
+
+        mcumgr.cmdUpload(fileData, imageId = imageId);
     }
 });
 
@@ -488,6 +517,7 @@ fileCancel.addEventListener('click', event => {
     file = null;
     fileData = null;
     fileUpload.disabled = true;
+    fileUploadImageId.disabled = true;
     fileCancel.style.display = 'none';
 });
 

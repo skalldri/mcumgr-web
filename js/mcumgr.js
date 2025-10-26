@@ -322,7 +322,10 @@ class MCUManager {
 
         const nmpOverhead = 8;
         const message = { data: new Uint8Array(), off: this._uploadOffset };
+
+        // First chunk contains extra parameters
         if (this._uploadOffset === 0) {
+            message.image = this._uploadImageId;
             message.len = this._uploadImage.byteLength;
             message.sha = new Uint8Array(await this._hash(this._uploadImage));
         }
@@ -337,7 +340,7 @@ class MCUManager {
 
         this._sendMessage(MGMT_OP_WRITE, MGMT_GROUP_ID_IMAGE, IMG_MGMT_ID_UPLOAD, message);
     }
-    async cmdUpload(image, slot = 0) {
+    async cmdUpload(imageFile, slot = 0, imageId = 0) {
         if (this._uploadIsInProgress) {
             this._logger.error('Upload is already in progress.');
             return;
@@ -345,8 +348,9 @@ class MCUManager {
         this._uploadIsInProgress = true;
 
         this._uploadOffset = 0;
-        this._uploadImage = image;
+        this._uploadImage = imageFile;
         this._uploadSlot = slot;
+        this._uploadImageId = imageId;
 
         // Reset timeout tracking
         this._consecutiveTimeouts = 0;
